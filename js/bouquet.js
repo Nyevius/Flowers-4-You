@@ -8,16 +8,64 @@
   const G = Bq.gen;
 
   /* ---------- Recettes ----------
-     Pour ajouter un bouquet (choix Wallpaper Engine plus tard) : une entrée ici,
-     avec une liste `order` plus courte, puis cfg.bouquet = 'sa-clé'. */
+     Pour ajouter un bouquet : une entrée ici + une option dans project.json
+     (propriété « bouquet », même clé).
+       order      fleurs, de la plus centrale vers l'extérieur
+       dome       demi-angle du dôme de fleurs (rad)
+       scale      échelle des fleurs (moins de fleurs => plus grosses)
+       sizes      échelle supplémentaire par type, ex. { spider: 0.8 }
+       alt        types de fleurs dont la couleur alterne (rose : carmin/poudré, tulip : jaune/rose)
+       palette    { indexTeinte: [r,g,b] } (voir core.js), null = défaut
+       glow       couleur [r,g,b] du halo derrière le bouquet */
   Bq.recipes = {
     classic: {
       seed: 7,
       order: ['rose', 'lily', 'carn', 'tulip', 'rose', 'orchid', 'spider', 'carn',
               'rose', 'muguet', 'lily', 'orchid', 'tulip', 'carn', 'spider', 'muguet'],
-      dome: 0.62,      // demi-angle du dôme de fleurs (rad)
-      leaves: 10,
-      gypsophile: 36,
+      dome: 0.62, scale: 1, leaves: 10, gypsophile: 36, alt: ['rose'],
+      palette: null, glow: [28, 34, 88],
+    },
+
+    // Rose, œillet, orchidée — tons bordeaux, rose poudré et mauve
+    romantic: {
+      seed: 21,
+      order: ['rose', 'carn', 'orchid', 'rose', 'carn', 'rose', 'orchid', 'carn', 'rose'],
+      dome: 0.78, scale: 1.05, leaves: 8, gypsophile: 40, alt: ['rose'],
+      palette: {
+        0: [222, 36, 72], 1: [250, 172, 196], 2: [252, 238, 238], 3: [238, 100, 158],
+        4: [252, 214, 226], 9: [168, 108, 226], 10: [226, 60, 150],
+        13: [236, 205, 200], 14: [205, 50, 95], 15: [250, 240, 250],
+        17: [255, 205, 225], 18: [255, 225, 200], 19: [255, 170, 205], 20: [225, 190, 255],
+      },
+      glow: [64, 22, 58],
+    },
+
+    // Tulipe, muguet, lys — jaune beurre, rose tendre, blanc et vert frais
+    spring: {
+      seed: 33,
+      order: ['tulip', 'lily', 'muguet', 'tulip', 'lily', 'muguet', 'tulip', 'lily', 'muguet'],
+      dome: 0.8, scale: 1.05, sizes: { muguet: 1.3 }, leaves: 12, gypsophile: 14, alt: ['tulip'],
+      palette: {
+        2: [252, 247, 228], 3: [255, 190, 150], 5: [252, 206, 78], 21: [244, 128, 150],
+        7: [248, 252, 250], 8: [175, 215, 140], 11: [92, 178, 86], 12: [110, 168, 88],
+        13: [236, 218, 172], 14: [247, 226, 120], 16: [220, 140, 50],
+        17: [205, 238, 255], 18: [255, 240, 170], 19: [255, 214, 190], 20: [196, 250, 220],
+      },
+      glow: [18, 58, 70],
+    },
+
+    // Spider lily, lys, orchidée — rouge vif, blanc pur et violet profond
+    night: {
+      seed: 45,
+      order: ['orchid', 'spider', 'lily', 'orchid', 'spider', 'lily', 'orchid', 'spider', 'lily'],
+      dome: 0.8, scale: 1.0, sizes: { spider: 0.75, orchid: 1.35 }, leaves: 8, gypsophile: 10, alt: [],
+      palette: {
+        2: [250, 250, 255], 3: [255, 190, 210], 6: [235, 45, 55], 9: [150, 90, 230],
+        10: [215, 50, 170], 11: [38, 130, 100], 12: [48, 120, 90], 13: [176, 128, 168],
+        14: [220, 40, 70], 15: [220, 225, 255], 16: [240, 170, 60],
+        17: [215, 228, 255], 18: [255, 228, 150], 19: [255, 170, 185], 20: [190, 170, 255],
+      },
+      glow: [46, 18, 72],
     },
   };
 
@@ -78,7 +126,7 @@
     buildPaper();
 
     const order = recipe.order, N = order.length, TH = recipe.dome;
-    let roseCount = 0;
+    const altCount = {};
     for (let n = 0; n < N; n++) {
       const th = TH * Math.sqrt((n + 0.5) / N), az = n * 2.39996; // spirale de Fibonacci sur le dôme
       const R = 1.28 - 0.18 * (th / TH) + (rnd() - 0.5) * 0.12;
@@ -86,14 +134,18 @@
       const pos = [FP[0] + rad[0] * R, FP[1] + rad[1] * R, FP[2] + rad[2] * R];
       const d = norm([rad[0] * 0.85, rad[1] * 0.85 + 0.15, rad[2] * 0.85]);
       const type = Bq.flowers[order[n]];
-      const base = 0.15 + n * 0.11; // décalage d'apparition
+      // décalage d'apparition : la dernière fleur démarre toujours au même moment (≈1,8 s),
+      // quel que soit le nombre de fleurs, pour garder la chronologie (ciel étoilé, bouton)
+      const base = 0.15 + n * (1.65 / Math.max(1, N - 1));
       buildStem(pos, base, n * 1.7);
       const E = {
-        p: pos, fr: G.makeFrame(d, rnd() * TAU, type.upright), size: type.size,
+        p: pos, fr: G.makeFrame(d, rnd() * TAU, type.upright), size: type.size * (recipe.scale || 1) * ((recipe.sizes && recipe.sizes[order[n]]) || 1),
         t0: base + 1.5, dur: 1.9, fp: n * 1.7,
       };
-      if (order[n] === 'rose') { type.fn(E, roseCount % 2); roseCount++; }
-      else type.fn(E);
+      const key = order[n];
+      const alt = recipe.alt && recipe.alt.indexOf(key) >= 0;
+      altCount[key] = altCount[key] || 0;
+      type.fn(E, alt ? altCount[key]++ % 2 : 0); // variante de couleur une fois sur deux
     }
 
     // feuilles

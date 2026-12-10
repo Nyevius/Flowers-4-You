@@ -14,6 +14,7 @@
   let Dbuf, Cbuf, Hbuf;           // profondeur / couleur / caractère par cellule
   let stars = [];
   let CL = { n: 0 };              // nuage de points du bouquet courant
+  let glow = [28, 34, 88];        // couleur du halo derrière le bouquet (propre à la recette)
 
   const NB = PAL.length * LV;
   const buckets = Array.from({ length: NB }, () => []); // cellules regroupées par couleur
@@ -39,7 +40,10 @@
     Cbuf = new Int16Array(cols * rows).fill(-1);
     Hbuf = new Uint8Array(cols * rows);
 
-    CL = Bq.buildBouquet(Bq.recipes[Bq.cfg.bouquet], (cw * 0.85) / S);
+    const recipe = Bq.recipes[Bq.cfg.bouquet] || Bq.recipes.classic;
+    Bq.pal.applyPalette(recipe.palette);
+    glow = recipe.glow || [28, 34, 88];
+    CL = Bq.buildBouquet(recipe, (cw * 0.85) / S);
 
     const r2 = mulberry32(99);
     stars = [];
@@ -69,7 +73,7 @@
     ctx.fillRect(0, 0, W, H);
     if (sky > 0) {
       const g = ctx.createRadialGradient(W / 2, H * 0.5, 0, W / 2, H * 0.5, Math.max(W, H) * 0.7);
-      g.addColorStop(0, `rgba(28,34,88,${(0.6 * sky).toFixed(3)})`);
+      g.addColorStop(0, `rgba(${glow[0]},${glow[1]},${glow[2]},${(0.6 * sky).toFixed(3)})`);
       g.addColorStop(1, 'rgba(4,5,12,0)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);

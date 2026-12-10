@@ -162,13 +162,13 @@
     }
   }
 
-  function tulip(E) {
+  function tulip(E, v) {
     for (let p = 0; p < 6; p++) {
       const outer = p < 3, phi = outer ? (p / 3) * TAU : (p / 3) * TAU + TAU / 6;
       petal(E, {
         L: outer ? 0.36 : 0.33, W: outer ? 0.135 : 0.125,
         e0: outer ? 1.0 : 1.2, e1: outer ? 1.55 : 1.75, phi, cup: 0.3, shape: shRound,
-        hue: 5, s0: 0.4, s1: 0.95, o0: outer ? 0 : 0.3, o1: outer ? 0.5 : 0.8,
+        hue: v ? 21 : 5, s0: 0.4, s1: 0.95, o0: outer ? 0 : 0.3, o1: outer ? 0.5 : 0.8,
       });
     }
   }

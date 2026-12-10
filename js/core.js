@@ -13,8 +13,6 @@ window.Bq = window.Bq || {};
     build: 1,           // vitesse de l'éclosion
     charScale: 1,       // taille des caractères
     fps: 30,            // images par seconde
-    showButton: true,   // bouton « see me bloom again? »
-    corner: 'bl',       // coin du bouton : tl | tr | bl | br
   };
 
   /* ---------- Chronologie de l'éclosion (secondes, avant facteur de vitesse) ---------- */
@@ -67,19 +65,29 @@ window.Bq = window.Bq || {};
     [255, 236, 170], // 18 étoile dorée
     [255, 190, 215], // 19 étoile rosée
     [205, 190, 255], // 20 étoile lavande
+    [240, 120, 165], // 21 tulipe rose (variante)
   ];
   const LV = 8; // niveaux de luminosité par teinte
-  const PAL = BASES.map((b) =>
+  // Rampe de luminosité (LV niveaux) pour une couleur de base
+  const ramp = (b) =>
     Array.from({ length: LV }, (_, l) => {
       const f = 0.22 + 0.78 * Math.pow(l / (LV - 1), 0.9);
       let r = b[0] * f, g = b[1] * f, bl = b[2] * f;
       if (l === LV - 1) { r += (255 - r) * 0.18; g += (255 - g) * 0.18; bl += (255 - bl) * 0.18; }
       return `rgb(${r | 0},${g | 0},${bl | 0})`;
-    })
-  );
+    });
+  const PAL = BASES.map(ramp);
+
+  // Applique la palette d'un bouquet : { indexTeinte: [r,g,b] } ; null = palette par défaut.
+  // Modifie PAL sur place (les autres fichiers gardent la même référence).
+  function applyPalette(overrides) {
+    for (let i = 0; i < BASES.length; i++) {
+      PAL[i] = ramp(overrides && overrides[i] ? overrides[i] : BASES[i]);
+    }
+  }
   // 0..7 : rampe de luminosité ; 8.. : caractères spéciaux
   const CH = ['.', ':', '-', '+', '*', 'o', '0', '@', '|', "'", '=', '#', '1', '/', '%'];
   const FLICKER = [3, 4, 5, 6, 7, 11, 12, 14]; // caractères qui scintillent à l'apparition
 
-  Bq.pal = { BASES, LV, PAL, CH, FLICKER };
+  Bq.pal = { BASES, LV, PAL, CH, FLICKER, applyPalette };
 })(window.Bq);
