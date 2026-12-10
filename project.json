@@ -8,11 +8,20 @@
   "version": 0,
   "general": {
     "properties": {
-      "rotspeed":   { "order": 1, "text": "Vitesse de rotation", "type": "slider", "min": 0,   "max": 2,   "step": 0.05, "value": 0.35 },
-      "buildspeed": { "order": 2, "text": "Vitesse de construction", "type": "slider", "min": 0.3, "max": 3, "step": 0.1,  "value": 1 },
-      "replay":     { "order": 3, "text": "Rejouer l'éclosion toutes les N s (0 = jamais)", "type": "slider", "min": 0, "max": 300, "step": 5, "value": 30 },
-      "charscale":  { "order": 4, "text": "Taille des caractères", "type": "slider", "min": 0.6, "max": 2, "step": 0.1, "value": 1 },
-      "fps":        { "order": 5, "text": "Images par seconde", "type": "slider", "min": 15, "max": 60, "step": 5, "value": 30 }
+      "rotspeed":   { "order": 1, "text": "Vitesse de rotation", "type": "slider", "min": 0, "max": 2, "step": 0.05, "value": 0.35 },
+      "buildspeed": { "order": 2, "text": "Vitesse de l'éclosion", "type": "slider", "min": 0.3, "max": 3, "step": 0.1, "value": 1 },
+      "charscale":  { "order": 3, "text": "Taille des caractères", "type": "slider", "min": 0.6, "max": 2, "step": 0.1, "value": 1 },
+      "fps":        { "order": 4, "text": "Images par seconde", "type": "slider", "min": 15, "max": 60, "step": 5, "value": 30 },
+      "showbutton": { "order": 5, "text": "Afficher le bouton « see me bloom again? »", "type": "bool", "value": true },
+      "buttoncorner": {
+        "order": 6, "text": "Coin du bouton", "type": "combo", "value": "bl",
+        "options": [
+          { "label": "En bas à gauche",  "value": "bl" },
+          { "label": "En bas à droite",  "value": "br" },
+          { "label": "En haut à gauche", "value": "tl" },
+          { "label": "En haut à droite", "value": "tr" }
+        ]
+      }
     }
   }
 }
