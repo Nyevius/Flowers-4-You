@@ -1,10 +1,9 @@
 :root {
   --bg: #04050c;
-  --ink: 232, 236, 255;          /* couleur du texte de l'interface (rgb) */
-  --ui-font: "Cormorant Garamond", "Palatino Linotype", Palatino, Georgia, serif;
 }
 
-html, body {
+html,
+body {
   margin: 0;
   height: 100%;
   background: var(--bg);
@@ -16,56 +15,3 @@ canvas {
   width: 100vw;
   height: 100vh;
 }
-
-/* ---------- Bouton dans un coin (même esprit que le wallpaper) ---------- */
-.corner-btn {
-  position: fixed;
-  margin: clamp(12px, 2.2vh, 28px);
-  padding: 0.45em 1.05em 0.5em;
-  font: italic 400 clamp(11px, 1.35vh, 17px) / 1 var(--ui-font);
-  letter-spacing: 0.02em;
-  color: rgba(var(--ink), 0.62);
-  background: rgba(var(--ink), 0.04);
-  border: 1px solid rgba(var(--ink), 0.22);
-  border-radius: 999px;
-  cursor: pointer;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  backdrop-filter: blur(6px);
-
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(4px);
-  transition: opacity 1.2s ease, transform 1.2s ease,
-              color 0.25s ease, border-color 0.25s ease, background 0.25s ease;
-}
-
-.corner-btn.visible {
-  opacity: 1;
-  pointer-events: auto;
-  transform: none;
-}
-
-.corner-btn.visible:hover,
-.corner-btn.visible:focus-visible {
-  color: rgba(var(--ink), 0.95);
-  border-color: rgba(var(--ink), 0.5);
-  background: rgba(var(--ink), 0.09);
-  outline: none;
-}
-
-.corner-btn.visible:active { transform: scale(0.97); }
-
-.corner-btn .ico {
-  display: inline-block;
-  margin-right: 0.35em;
-  font-style: normal;
-  transition: transform 0.6s ease;
-}
-.corner-btn:hover .ico { transform: rotate(180deg); }
-
-/* Coin choisi (propriété Wallpaper Engine « buttoncorner ») */
-.corner-btn[data-corner="tl"] { top: 0;    left: 0;  }
-.corner-btn[data-corner="tr"] { top: 0;    right: 0; }
-.corner-btn[data-corner="bl"] { bottom: 0; left: 0;  }
-.corner-btn[data-corner="br"] { bottom: 0; right: 0; }
