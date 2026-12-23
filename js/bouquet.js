@@ -1,22 +1,13 @@
 /* ============================================================
-   bouquet.js — recettes de bouquets + assemblage (papier, tiges, fleurs,
-   feuilles, gypsophile) en un nuage de points prêt pour le rendu
+   bouquet.js: bouquet recipes and assembly (paper, stems, flowers,
+   leaves, and baby's breath) as a point cloud ready for rendering.
    ============================================================ */
 (function (Bq) {
   'use strict';
   const { TAU, lerp, norm, mulberry32 } = Bq.u;
-  const G = Bq.gen;
+  const generator = Bq.gen;
 
-  /* ---------- Recettes ----------
-     Pour ajouter un bouquet : une entrée ici + une option dans project.json
-     (propriété « bouquet », même clé).
-       order      fleurs, de la plus centrale vers l'extérieur
-       dome       demi-angle du dôme de fleurs (rad)
-       scale      échelle des fleurs (moins de fleurs => plus grosses)
-       sizes      échelle supplémentaire par type, ex. { spider: 0.8 }
-       alt        types de fleurs dont la couleur alterne (rose : carmin/poudré, tulip : jaune/rose)
-       palette    { indexTeinte: [r,g,b] } (voir core.js), null = défaut
-       glow       couleur [r,g,b] du halo derrière le bouquet */
+  // Bouquet recipes
   Bq.recipes = {
     classic: {
       seed: 7,
@@ -26,7 +17,7 @@
       palette: null, glow: [28, 34, 88],
     },
 
-    // Rose, œillet, orchidée — tons bordeaux, rose poudré et mauve
+    // Rose, carnation, orchid - burgundy, powder pink, and mauve tones
     romantic: {
       seed: 21,
       order: ['rose', 'carn', 'orchid', 'rose', 'carn', 'rose', 'orchid', 'carn', 'rose'],
@@ -40,7 +31,7 @@
       glow: [64, 22, 58],
     },
 
-    // Tulipe, muguet, lys — jaune beurre, rose tendre, blanc et vert frais
+    // Tulip, lily of the valley, lily - butter yellow, tender pink, white, and fresh green
     spring: {
       seed: 33,
       order: ['tulip', 'lily', 'muguet', 'tulip', 'lily', 'muguet', 'tulip', 'lily', 'muguet'],
@@ -54,7 +45,7 @@
       glow: [18, 58, 70],
     },
 
-    // Spider lily, lys, orchidée — rouge vif, blanc pur et violet profond
+    // Spider lily, lily, orchid - bright red, pure white, and deep violet
     night: {
       seed: 45,
       order: ['orchid', 'spider', 'lily', 'orchid', 'spider', 'lily', 'orchid', 'spider', 'lily'],
@@ -69,117 +60,125 @@
     },
   };
 
-  const FP = [0, -0.8, 0]; // point de convergence des tiges
-  const bez = (a, b, c, t) => (1 - t) * (1 - t) * a + 2 * (1 - t) * t * b + t * t * c;
+  const stemConvergence = [0, -0.8, 0]; // convergence point of the stems 0.35 + 0.35 * random(), 12, t0 + progress * 1.4, progress * progress, phase, 8
+  const quadraticBezier = (start, middle, end, progress) => (1 - progress) * (1 - progress) * start + 2 * (1 - progress) * progress * middle + progress * progress * end;
 
-  function buildStem(pos, t0, fp) {
-    const rnd = G.rnd, sp = G.sp;
-    const P0 = [FP[0] + (rnd() - 0.5) * 0.06, FP[1] + (rnd() - 0.5) * 0.05, FP[2] + (rnd() - 0.5) * 0.06];
-    const M = [lerp(P0[0], pos[0], 0.5) + (rnd() - 0.5) * 0.12, lerp(P0[1], pos[1], 0.5),
-               lerp(P0[2], pos[2], 0.5) + (rnd() - 0.5) * 0.12];
-    const len = Math.hypot(pos[0] - P0[0], pos[1] - P0[1], pos[2] - P0[2]);
-    const n = Math.ceil(len / (sp * 0.9));
-    for (let i = 0; i <= n; i++) {
-      const t = i / n;
-      G.pushPt(bez(P0[0], M[0], pos[0], t), bez(P0[1], M[1], pos[1], t), bez(P0[2], M[2], pos[2], t),
-               0.35 + 0.35 * rnd(), 12, t0 + t * 1.4, t * t, fp, 8);
+  function buildStem(position, t0, phase) {
+    const random = generator.rnd, pointSpacing = generator.sp;
+    const start = [stemConvergence[0] + (random() - 0.5) * 0.06, stemConvergence[1] + (random() - 0.5) * 0.05, stemConvergence[2] + (random() - 0.5) * 0.06];
+    const middle = [lerp(start[0], position[0], 0.5) + (random() - 0.5) * 0.12, lerp(start[1], position[1], 0.5),
+               lerp(start[2], position[2], 0.5) + (random() - 0.5) * 0.12];
+    const length = Math.hypot(position[0] - start[0], position[1] - start[1], position[2] - start[2]);
+    const segmentCount = Math.ceil(length / (pointSpacing * 0.9));
+    for (let segment = 0; segment <= segmentCount; segment++) {
+      const progress = segment / segmentCount;
+      generator.pushPt(quadraticBezier(start[0], middle[0], position[0], progress), quadraticBezier(start[1], middle[1], position[1], progress), quadraticBezier(start[2], middle[2], position[2], progress),
+               0.35 + 0.35 * random(), 12, t0 + progress * 1.4, progress * progress, phase, 8);
     }
   }
 
   function buildPaper() {
-    const sp = G.sp;
+    const pointSpacing = generator.sp;
     const y0 = -1.12, y1 = -0.38;
-    const nH = Math.ceil((y1 - y0) / sp);
-    for (let i = 0; i <= nH; i++) {
-      const h = i / nH, y = lerp(y0, y1, h);
+    const heightSteps = Math.ceil((y1 - y0) / pointSpacing);
+    for (let heightIndex = 0; heightIndex <= heightSteps; heightIndex++) {
+      const heightRatio = heightIndex / heightSteps, y = lerp(y0, y1, heightRatio);
       for (const ring of [1, 0]) {
-        if (ring === 0 && i !== nH) continue; // ring 0 = bord supérieur évasé
-        const base = 0.03 + 0.60 * Math.pow(h, 1.1);
-        const n = Math.max(6, Math.ceil((TAU * base * 1.1) / sp));
+        if (ring === 0 && heightIndex !== heightSteps) continue; // ring 0 = upper tapered edge
+        const base = 0.03 + 0.60 * Math.pow(heightRatio, 1.1);
+        const n = Math.max(6, Math.ceil((TAU * base * 1.1) / pointSpacing));
         for (let k = 0; k < n; k++) {
           const ph = (k / n) * TAU;
-          const r = base * (1 + 0.07 * Math.sin(ph * 6 + h * 2) * h) * (ring === 0 ? 1.05 : 1);
-          const sh = 0.42 + 0.38 * Math.abs(Math.sin(ph * 3 + h * 1.5)) + 0.1 * Math.cos(ph);
-          G.pushPt(r * Math.cos(ph), y + (ring === 0 ? 0.01 * Math.sin(ph * 9) : 0), r * Math.sin(ph),
-                   sh, 13, h * 1.4, 0, 0, 255);
+          const r = base * (1 + 0.07 * Math.sin(ph * 6 + heightRatio * 2) * heightRatio) * (ring === 0 ? 1.05 : 1);
+          const sh = 0.42 + 0.38 * Math.abs(Math.sin(ph * 3 + heightRatio * 1.5)) + 0.1 * Math.cos(ph);
+          generator.pushPt(r * Math.cos(ph), y + (ring === 0 ? 0.01 * Math.sin(ph * 9) : 0), r * Math.sin(ph),
+                   sh, 13, heightRatio * 1.4, 0, 0, 255);
         }
       }
     }
-    for (const hh of [0.46, 0.5]) { // ruban
+    for (const hh of [0.46, 0.5]) { // ribbon
       const y = lerp(y0, y1, hh), base = (0.03 + 0.60 * Math.pow(hh, 1.1)) * 1.035;
-      const n = Math.ceil((TAU * base) / sp);
+      const n = Math.ceil((TAU * base) / pointSpacing);
       for (let k = 0; k < n; k++) {
         const ph = (k / n) * TAU;
-        G.pushPt(base * Math.cos(ph), y, base * Math.sin(ph), 0.7 + 0.3 * Math.sin(ph * 2), 14, 1.5 + hh * 0.3, 0, 0, 10);
+        generator.pushPt(base * Math.cos(ph), y, base * Math.sin(ph), 0.7 + 0.3 * Math.sin(ph * 2), 14, 1.5 + hh * 0.3, 0, 0, 10);
       }
     }
   }
 
-  /* Construit le nuage de points d'une recette.
-     sp = espacement des points en unités monde (dépend de la taille des caractères). */
-  Bq.buildBouquet = function (recipe, sp) {
-    G.rnd = mulberry32(recipe.seed);
-    G.sp = sp;
-    G.resetCloud();
-    const rnd = G.rnd;
+  /* Constructs the point cloud of a recipe.
+     sp = spacing of the points in world units (depends on the size of the characters). */
+  Bq.buildBouquet = function (recipe, pointSpacing) {
+    generator.rnd = mulberry32(recipe.seed);
+    generator.sp = pointSpacing;
+    generator.resetCloud();
+    const random = generator.rnd;
 
     buildPaper();
 
-    const order = recipe.order, N = order.length, TH = recipe.dome;
-    const altCount = {};
-    for (let n = 0; n < N; n++) {
-      const th = TH * Math.sqrt((n + 0.5) / N), az = n * 2.39996; // spirale de Fibonacci sur le dôme
-      const R = 1.28 - 0.18 * (th / TH) + (rnd() - 0.5) * 0.12;
-      const rad = [Math.sin(th) * Math.cos(az), Math.cos(th), Math.sin(th) * Math.sin(az)];
-      const pos = [FP[0] + rad[0] * R, FP[1] + rad[1] * R, FP[2] + rad[2] * R];
-      const d = norm([rad[0] * 0.85, rad[1] * 0.85 + 0.15, rad[2] * 0.85]);
-      const type = Bq.flowers[order[n]];
-      // décalage d'apparition : la dernière fleur démarre toujours au même moment (≈1,8 s),
-      // quel que soit le nombre de fleurs, pour garder la chronologie (ciel étoilé, bouton)
-      const base = 0.15 + n * (1.65 / Math.max(1, N - 1));
-      buildStem(pos, base, n * 1.7);
-      const E = {
-        p: pos, fr: G.makeFrame(d, rnd() * TAU, type.upright), size: type.size * (recipe.scale || 1) * ((recipe.sizes && recipe.sizes[order[n]]) || 1),
-        t0: base + 1.5, dur: 1.9, fp: n * 1.7,
+    const flowerOrder = recipe.order;
+    const flowerCount = flowerOrder.length;
+    const domeAngle = recipe.dome;
+    const alternateColorCounts = {};
+    for (let flowerIndex = 0; flowerIndex < flowerCount; flowerIndex++) {
+      const theta = domeAngle * Math.sqrt((flowerIndex + 0.5) / flowerCount);
+      const azimuth = flowerIndex * 2.39996;
+      const radius = 1.28 - 0.18 * (theta / domeAngle) + (random() - 0.5) * 0.12;
+      const radialDirection = [Math.sin(theta) * Math.cos(azimuth), Math.cos(theta), Math.sin(theta) * Math.sin(azimuth)];
+      const position = [stemConvergence[0] + radialDirection[0] * radius, stemConvergence[1] + radialDirection[1] * radius, stemConvergence[2] + radialDirection[2] * radius];
+      const direction = norm([radialDirection[0] * 0.85, radialDirection[1] * 0.85 + 0.15, radialDirection[2] * 0.85]);
+      const flowerType = Bq.flowers[flowerOrder[flowerIndex]];
+      // appearance offset: the last flower always starts at the same time (≈1.8 s),
+      // regardless of the number of flowers, to maintain the chronology (starry sky, bud)
+      const startTime = 0.15 + flowerIndex * (1.65 / Math.max(1, flowerCount - 1));
+      buildStem(position, startTime, flowerIndex * 1.7);
+      const flower = {
+        p: position, fr: generator.makeFrame(direction, random() * TAU, flowerType.upright), size: flowerType.size * (recipe.scale || 1) * ((recipe.sizes && recipe.sizes[flowerOrder[flowerIndex]]) || 1),
+        t0: startTime + 1.5, dur: 1.9, fp: flowerIndex * 1.7,
       };
-      const key = order[n];
-      const alt = recipe.alt && recipe.alt.indexOf(key) >= 0;
-      altCount[key] = altCount[key] || 0;
-      type.fn(E, alt ? altCount[key]++ % 2 : 0); // variante de couleur une fois sur deux
+      const flowerKey = flowerOrder[flowerIndex];
+      const alternatesColor = recipe.alt && recipe.alt.indexOf(flowerKey) >= 0;
+      alternateColorCounts[flowerKey] = alternateColorCounts[flowerKey] || 0;
+      flowerType.fn(flower, alternatesColor ? alternateColorCounts[flowerKey]++ % 2 : 0);
     }
 
-    // feuilles
-    const frY = { u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] };
-    for (let i = 0; i < recipe.leaves; i++) {
-      const az = (i / recipe.leaves) * TAU + rnd() * 0.3, r0 = 0.2;
-      const E = { p: [r0 * Math.cos(az), -0.5, r0 * Math.sin(az)], fr: frY, size: 1, t0: 0.8 + rnd() * 2.2, dur: 1.2, fp: i };
-      Bq.petal(E, {
-        L: 0.75 + 0.25 * rnd(), W: 0.07 + 0.03 * rnd(), e0: 1.2, e1: -0.2, phi: az, cup: 0.3,
+    // leaves
+    const leafFrame = { u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] };
+    for (let leafIndex = 0; leafIndex < recipe.leaves; leafIndex++) {
+      const azimuth = (leafIndex / recipe.leaves) * TAU + random() * 0.3;
+      const innerRadius = 0.2;
+      const leaf = { p: [innerRadius * Math.cos(azimuth), -0.5, innerRadius * Math.sin(azimuth)], fr: leafFrame, size: 1, t0: 0.8 + random() * 2.2, dur: 1.2, fp: leafIndex };
+      Bq.petal(leaf, {
+        L: 0.75 + 0.25 * random(), W: 0.07 + 0.03 * random(), e0: 1.2, e1: -0.2, phi: azimuth, cup: 0.3,
         shape: Bq.shapes.shLeaf, hue: 11, s0: 0.3, s1: 0.8, o0: 0, o1: 1, swA: true,
       });
     }
 
-    // gypsophile
-    for (let i = 0; i < recipe.gypsophile; i++) {
-      const th = (TH + 0.1) * Math.sqrt(rnd()), az = rnd() * TAU, R = 1.3 + rnd() * 0.15;
-      const c = [FP[0] + Math.sin(th) * Math.cos(az) * R, FP[1] + Math.cos(th) * R, FP[2] + Math.sin(th) * Math.sin(az) * R];
-      const t0 = 3.5 + rnd() * 2.2;
-      for (let k = 0; k < 16; k++) {
-        const a = rnd() * TAU, b = Math.acos(2 * rnd() - 1), r = 0.06 * Math.cbrt(rnd());
-        G.pushPt(c[0] + r * Math.sin(b) * Math.cos(a), c[1] + r * Math.cos(b), c[2] + r * Math.sin(b) * Math.sin(a),
-                 0.6 + 0.4 * rnd(), 15, t0 + rnd() * 0.4, 1, i, rnd() < 0.5 ? 4 : 5);
+    // baby's breath
+    for (let clusterIndex = 0; clusterIndex < recipe.gypsophile; clusterIndex++) {
+      const theta = (domeAngle + 0.1) * Math.sqrt(random());
+      const azimuth = random() * TAU;
+      const radius = 1.3 + random() * 0.15;
+      const center = [stemConvergence[0] + Math.sin(theta) * Math.cos(azimuth) * radius, stemConvergence[1] + Math.cos(theta) * radius, stemConvergence[2] + Math.sin(theta) * Math.sin(azimuth) * radius];
+      const startTime = 3.5 + random() * 2.2;
+      for (let particleIndex = 0; particleIndex < 16; particleIndex++) {
+        const longitude = random() * TAU;
+        const latitude = Math.acos(2 * random() - 1);
+        const particleRadius = 0.06 * Math.cbrt(random());
+        generator.pushPt(center[0] + particleRadius * Math.sin(latitude) * Math.cos(longitude), center[1] + particleRadius * Math.cos(latitude), center[2] + particleRadius * Math.sin(latitude) * Math.sin(longitude),
+                 0.6 + 0.4 * random(), 15, startTime + random() * 0.4, 1, clusterIndex, random() < 0.5 ? 4 : 5);
       }
     }
 
-    // conversion en tableaux typés (accès rapide dans la boucle de rendu)
-    const A = G.A;
+    // Convert to typed arrays for fast access in the rendering loop
+    const cloudArrays = generator.A;
     const cloud = {
-      n: A.x.length,
-      x: Float32Array.from(A.x), y: Float32Array.from(A.y), z: Float32Array.from(A.z),
-      sh: Float32Array.from(A.sh), hue: Uint8Array.from(A.hue), ta: Float32Array.from(A.ta),
-      sw: Float32Array.from(A.sw), fp: Float32Array.from(A.fp), ch: Uint8Array.from(A.ch),
+      n: cloudArrays.x.length,
+      x: Float32Array.from(cloudArrays.x), y: Float32Array.from(cloudArrays.y), z: Float32Array.from(cloudArrays.z),
+      sh: Float32Array.from(cloudArrays.sh), hue: Uint8Array.from(cloudArrays.hue), ta: Float32Array.from(cloudArrays.ta),
+      sw: Float32Array.from(cloudArrays.sw), fp: Float32Array.from(cloudArrays.fp), ch: Uint8Array.from(cloudArrays.ch),
     };
-    G.A = null;
+    generator.A = null;
     return cloud;
   };
 })(window.Bq);

@@ -1,11 +1,11 @@
 {
   "title": "ASCII Bouquet",
-  "description": "Bouquet de fleurs en ASCII qui éclot, puis ciel étoilé et rotation douce.",
+  "description": "An ASCII bouquet and its starry sky. Made for my girlfriend and her favorite flowers.",
   "type": "web",
   "file": "index.html",
   "preview": "preview.png",
   "tags": [
-    "Relaxing"
+    "Relaxing", "Flowers", "ASCII", "Bouquet", "Stars"
   ],
   "contentrating": "Everyone",
   "version": 0,
@@ -18,26 +18,26 @@
         "value": "classic",
         "options": [
           {
-            "label": "Classique (7 fleurs)",
+            "label": "Classic (7 flowers)",
             "value": "classic"
           },
           {
-            "label": "Romantique (rose, œillet, orchidée)",
+            "label": "Romantic (rose, carnation, orchid)",
             "value": "romantic"
           },
           {
-            "label": "Printanier (tulipe, muguet, lys)",
+            "label": "Spring (tulip, lily of the valley, lily)",
             "value": "spring"
           },
           {
-            "label": "Nocturne (spider lily, lys, orchidée)",
+            "label": "Night (spider lily, lily, orchid)",
             "value": "night"
           }
         ]
       },
       "rotspeed": {
         "order": 1,
-        "text": "Vitesse de rotation",
+        "text": "Rotation speed",
         "type": "slider",
         "min": 0,
         "max": 2,
@@ -46,7 +46,7 @@
       },
       "buildspeed": {
         "order": 2,
-        "text": "Vitesse de l'éclosion",
+        "text": "Bloom speed",
         "type": "slider",
         "min": 0.3,
         "max": 3,
@@ -55,7 +55,7 @@
       },
       "charscale": {
         "order": 3,
-        "text": "Taille des caractères",
+        "text": "Character size",
         "type": "slider",
         "min": 0.6,
         "max": 2,
@@ -64,7 +64,7 @@
       },
       "fps": {
         "order": 4,
-        "text": "Images par seconde",
+        "text": "Frames per second",
         "type": "slider",
         "min": 15,
         "max": 60,
@@ -73,7 +73,7 @@
       },
       "replaybloom": {
         "order": 5,
-        "text": "Rejouer l'éclosion (cocher / décocher pour relancer)",
+        "text": "Replay bloom (check or uncheck to restart)",
         "type": "bool",
         "value": false
       }

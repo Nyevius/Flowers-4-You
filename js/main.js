@@ -1,80 +1,77 @@
 /* ============================================================
-   main.js — horloges, boucle d'animation, propriétés Wallpaper Engine
+   main.js: clocks, animation loop, and Wallpaper Engine properties
    ============================================================
 
-   Deux horloges indépendantes :
-     - tb    : éclosion. Avance jusqu'à la fin de la construction puis n'a plus
-               d'effet. Ne repart de 0 que sur demande (propriété « replaybloom »)
-               ou quand on change de bouquet.
-     - T / angle : temps continu et rotation. Ne sont jamais remises à zéro.
+   Independent clocks:
+     - tb    : bloomTime. Advances until construction finishes and then has no further effect.
+               Resets to 0 only on request (property « replaybloom ») or when changing bouquet.
+     - T / angle : continuousTime and rotationAngle. They are never reset to zero.
 */
 (function (Bq) {
   'use strict';
-  const cfg = Bq.cfg;
-  const R = Bq.renderer;
-  const TOTAL = Bq.TL.TOTAL;
+  const config = Bq.cfg;
+  const renderer = Bq.renderer;
+  const totalTime = Bq.TL.TOTAL;
 
-  const state = (Bq.state = { T: 0, tb: 0, angle: 0 });
+  const animationState = (Bq.state = { T: 0, tb: 0, angle: 0 });
 
   function replayBloom() {
-    state.tb = 0; // la rotation (angle) et le temps continu (T) ne bougent pas
+    animationState.tb = 0; // rotation and continuous time do not change
   }
   Bq.replayBloom = replayBloom;
 
-  /* ---------- Boucle ---------- */
-  const params = new URLSearchParams(location.search);
-  // ?still=14 : image figée (tests / captures). &angle=1.2 pour fixer l'angle.
-  const STILL = params.has('still') ? parseFloat(params.get('still')) : null;
+  /* Animation loop */
+  const urlParameters = new URLSearchParams(location.search);
+  const fixedTime = urlParameters.has('still') ? parseFloat(urlParameters.get('still')) : null;
 
   let last = 0;
   function frame(now) {
     requestAnimationFrame(frame);
-    const dtMs = now - last;
-    if (dtMs < 1000 / cfg.fps - 1) return;
+    const elapsedMilliseconds = now - last;
+    if (elapsedMilliseconds < 1000 / config.fps - 1) return;
     last = now;
-    const dt = Math.min(dtMs / 1000, 0.1); // évite les sauts après une mise en veille
-    state.T += dt;
-    state.angle += dt * cfg.rot;
-    if (state.tb < TOTAL) state.tb = Math.min(TOTAL, state.tb + dt * cfg.build);
-    R.render(state.tb, state.T, state.angle);
+    const elapsedSeconds = Math.min(elapsedMilliseconds / 1000, 0.1); // avoid jumps after sleep
+    animationState.T += elapsedSeconds;
+    animationState.angle += elapsedSeconds * config.rot;
+    if (animationState.tb < totalTime) animationState.tb = Math.min(totalTime, animationState.tb + elapsedSeconds * config.build);
+    renderer.render(animationState.tb, animationState.T, animationState.angle);
   }
 
-  /* ---------- Wallpaper Engine ---------- */
-  // « replaybloom » est une case à cocher utilisée comme déclencheur : chaque fois que
-  // l'utilisateur la coche ou la décoche, l'éclosion est rejouée. La toute première
-  // valeur reçue (au chargement) est ignorée.
-  let replayKnown = false, replayLast = false;
+  /* Wallpaper Engine */
+  // replaybloom is a checkbox used as a trigger. Checking or unchecking it
+  // restarts the bloom. The first value received during startup is ignored.
+  let replayWasReceived = false, previousReplayValue = false;
 
   window.wallpaperPropertyListener = {
-    applyUserProperties(p) {
-      if (p.bouquet && p.bouquet.value !== cfg.bouquet && Bq.recipes[p.bouquet.value]) {
-        cfg.bouquet = p.bouquet.value;
-        R.layout();     // reconstruit le bouquet + applique sa palette
-        replayBloom();  // et rejoue l'éclosion du nouveau bouquet
+    applyUserProperties(properties) {
+      if (properties.bouquet && properties.bouquet.value !== config.bouquet && Bq.recipes[properties.bouquet.value]) {
+        config.bouquet = properties.bouquet.value;
+        renderer.layout();     // rebuild the bouquet and apply its palette
+        replayBloom();         // replay the bloom for the new bouquet
       }
-      if (p.rotspeed)   cfg.rot = p.rotspeed.value;
-      if (p.buildspeed) cfg.build = p.buildspeed.value;
-      if (p.fps)        cfg.fps = p.fps.value;
-      if (p.charscale)  { cfg.charScale = p.charscale.value; R.layout(); }
-      if (p.replaybloom) {
-        const v = !!p.replaybloom.value;
-        if (replayKnown && v !== replayLast) replayBloom();
-        replayLast = v;
-        replayKnown = true;
+      if (properties.rotspeed) config.rot = properties.rotspeed.value;
+      if (properties.buildspeed) config.build = properties.buildspeed.value;
+      if (properties.fps) config.fps = properties.fps.value;
+      if (properties.charscale) { config.charScale = properties.charscale.value; renderer.layout(); }
+      if (properties.replaybloom) {
+        const replayValue = !!properties.replaybloom.value;
+        if (replayWasReceived && replayValue !== previousReplayValue) replayBloom();
+        previousReplayValue = replayValue;
+        replayWasReceived = true;
       }
     },
   };
 
-  window.addEventListener('resize', R.layout);
+  window.addEventListener('resize', renderer.layout);
 
-  /* ---------- Démarrage ---------- */
-  if (params.has('bouquet') && Bq.recipes[params.get('bouquet')]) cfg.bouquet = params.get('bouquet'); // ?bouquet=romantic (tests)
-  R.layout();
-  if (STILL !== null) {
-    state.T = STILL;
-    state.tb = STILL;
-    state.angle = params.has('angle') ? parseFloat(params.get('angle')) : STILL * cfg.rot;
-    R.render(state.tb, state.T, state.angle);
+  /* Startup */
+  if (urlParameters.has('bouquet') && Bq.recipes[urlParameters.get('bouquet')]) config.bouquet = urlParameters.get('bouquet'); // ?bouquet=romantic (tests)
+  renderer.layout();
+  if (fixedTime !== null) {
+    animationState.T = fixedTime;
+    animationState.tb = fixedTime;
+    animationState.angle = urlParameters.has('angle') ? parseFloat(urlParameters.get('angle')) : fixedTime * config.rot;
+    renderer.render(animationState.tb, animationState.T, animationState.angle);
     window.__ready = true;
   } else {
     requestAnimationFrame(frame);

@@ -1,5 +1,5 @@
 /* ============================================================
-   renderer.js — canvas, grille de caractères, projection 3D, étoiles
+   renderer.js: canvas, character grid, 3D projection, and stars
    ============================================================ */
 (function (Bq) {
   'use strict';
@@ -11,19 +11,19 @@
   const ctx = canvas.getContext('2d', { alpha: false });
 
   let W = 0, H = 0, cw = 6, chh = 11, cols = 0, rows = 0, S = 300, fs = 10;
-  let Dbuf, Cbuf, Hbuf;           // profondeur / couleur / caractère par cellule
+  let depthBuffer, colorBuffer, characterBuffer; // depth, color, and character per cell
   let stars = [];
-  let CL = { n: 0 };              // nuage de points du bouquet courant
-  let glow = [28, 34, 88];        // couleur du halo derrière le bouquet (propre à la recette)
+  let currentCloud = { n: 0 }; // point cloud for the current bouquet
+  let glow = [28, 34, 88]; // halo color selected by the bouquet recipe
 
-  const NB = PAL.length * LV;
-  const buckets = Array.from({ length: NB }, () => []); // cellules regroupées par couleur
+  const bucketCount = PAL.length * LV;
+  const buckets = Array.from({ length: bucketCount }, () => []); // cells grouped by color
 
-  const CAM = 4.5;                // distance caméra
-  const PITCH = 0.3;              // vue légèrement en plongée (rad)
-  const PC = Math.cos(PITCH), PS = Math.sin(PITCH);
+  const cameraDistance = 4.5;
+  const pitchAngle = 0.3;
+  const pitchCosine = Math.cos(pitchAngle), pitchSine = Math.sin(pitchAngle);
 
-  /* Recalcule la grille, reconstruit le bouquet et les étoiles (init + resize) */
+  /* Recalculate the grid and rebuild the bouquet and stars after startup or resize */
   function layout() {
     W = canvas.width = Math.max(2, window.innerWidth);
     H = canvas.height = Math.max(2, window.innerHeight);
@@ -36,14 +36,14 @@
     rows = Math.ceil(H / chh);
     S = Math.min((H * 0.74) / 2.1, (W * 0.86) / 1.9);
 
-    Dbuf = new Float32Array(cols * rows);
-    Cbuf = new Int16Array(cols * rows).fill(-1);
-    Hbuf = new Uint8Array(cols * rows);
+    depthBuffer = new Float32Array(cols * rows);
+    colorBuffer = new Int16Array(cols * rows).fill(-1);
+    characterBuffer = new Uint8Array(cols * rows);
 
     const recipe = Bq.recipes[Bq.cfg.bouquet] || Bq.recipes.classic;
     Bq.pal.applyPalette(recipe.palette);
     glow = recipe.glow || [28, 34, 88];
-    CL = Bq.buildBouquet(recipe, (cw * 0.85) / S);
+    currentCloud = Bq.buildBouquet(recipe, (cw * 0.85) / S);
 
     const r2 = mulberry32(99);
     stars = [];
@@ -59,14 +59,14 @@
     }
   }
 
-  /* Dessine une image.
-     tb    = temps d'éclosion (s, déjà multiplié par la vitesse) — repart à 0 au « replay »
-     T     = temps continu (étoiles qui scintillent, balancement)
-     angle = rotation du bouquet (rad), cumulée : ne revient jamais à zéro */
-  function render(tb, T, angle) {
+  /* Draw a frame.
+     bloomTime = elapsed bloom time in seconds, multiplied by the speed and reset on replay
+     continuousTime = continuous time for stars and swaying
+     rotationAngle = accumulated bouquet rotation in radians */
+  function render(bloomTime, continuousTime, rotationAngle) {
     const nC = cols * rows;
-    Dbuf.fill(-1e9);
-    const sky = clamp((tb - SKY0) / SKY_DUR, 0, 1);
+    depthBuffer.fill(-1e9);
+    const sky = clamp((bloomTime - SKY0) / SKY_DUR, 0, 1);
 
     // fond
     ctx.fillStyle = '#04050c';
@@ -79,67 +79,67 @@
       ctx.fillRect(0, 0, W, H);
     }
 
-    // étoiles (au fond)
+    // Draw stars in the background
     for (let i = 0; i < stars.length; i++) {
       const s = stars[i];
-      const age = tb - s.ta;
+      const age = bloomTime - s.ta;
       if (age < 0) continue;
-      const b = Math.min(1, age / 1.2) * (0.55 + 0.45 * Math.sin(T * s.f + s.ph));
+      const b = Math.min(1, age / 1.2) * (0.55 + 0.45 * Math.sin(continuousTime * s.f + s.ph));
       const lv = clamp((b * LV) | 0, 0, LV - 1);
       const idx = s.row * cols + s.col;
-      Dbuf[idx] = -5e8; Cbuf[idx] = s.hue * LV + lv; Hbuf[idx] = s.ch;
+      depthBuffer[idx] = -5e8; colorBuffer[idx] = s.hue * LV + lv; characterBuffer[idx] = s.ch;
     }
 
     // bouquet
-    const c = Math.cos(angle), sn = Math.sin(angle);
+    const c = Math.cos(rotationAngle), sn = Math.sin(rotationAngle);
     const cx = W / 2, cy = H / 2;
-    const { n, x: X, y: Y, z: Z, sh: SH, hue: HU, ta: TA, sw: SW, fp: FPh, ch: CHv } = CL;
-    const sT1 = T * 0.9, sT2 = T * 0.7;
+    const { n, x: X, y: Y, z: Z, sh: SH, hue: HU, ta: TA, sw: SW, fp: FPh, ch: CHv } = currentCloud;
+    const sT1 = continuousTime * 0.9, sT2 = continuousTime * 0.7;
     for (let i = 0; i < n; i++) {
-      const age = tb - TA[i];
+      const age = bloomTime - TA[i];
       if (age < 0) continue;
       let x = X[i], y = Y[i], z = Z[i];
       const w = SW[i];
-      if (w > 0) { // balancement léger, plus fort en haut des tiges
+      if (w > 0) { // gentle sway, stronger near the top of stems
         const ph = FPh[i];
         x += Math.sin(sT1 + ph) * 0.028 * w;
         z += Math.cos(sT2 + ph * 1.3) * 0.022 * w;
       }
       const xr = x * c + z * sn, z0 = -x * sn + z * c;
-      const yr = y * PC - z0 * PS, zr = y * PS + z0 * PC; // inclinaison caméra
-      const p = CAM / (CAM - zr);
+      const yr = y * PC - z0 * PS, zr = y * PS + z0 * PC; // camera tilt
+      const p = cameraDistance / (cameraDistance - zr);
       const px = cx + xr * S * p, py = cy - (yr + 0.02) * S * p;
       const col = (px / cw) | 0, row = (py / chh) | 0;
       if (col < 0 || col >= cols || row < 0 || row >= rows) continue;
       const idx = row * cols + col;
-      if (zr <= Dbuf[idx]) continue;
+      if (zr <= depthBuffer[idx]) continue;
       let b = SH[i] * (0.55 + 0.45 * clamp((zr + 1.2) / 2.4, 0, 1));
       let chI;
-      if (age < 0.45) { // apparition : fondu + caractères aléatoires
+      if (age < 0.45) { // appearance: fade and random characters
         b *= age / 0.45;
         chI = age < 0.3 ? FLICKER[(Math.random() * FLICKER.length) | 0] : -1;
       } else chI = -1;
       const lv = clamp((b * LV) | 0, 0, LV - 1);
       if (chI < 0) chI = CHv[i] === 255 ? lv : CHv[i];
-      Dbuf[idx] = zr; Cbuf[idx] = HU[i] * LV + lv; Hbuf[idx] = chI;
+      depthBuffer[idx] = zr; colorBuffer[idx] = HU[i] * LV + lv; characterBuffer[idx] = chI;
     }
 
-    // dessin par seaux de couleur (un seul fillStyle par couleur)
-    for (let k = 0; k < NB; k++) buckets[k].length = 0;
+    // Draw by color buckets, using one fillStyle per color
+    for (let k = 0; k < bucketCount; k++) buckets[k].length = 0;
     for (let idx = 0; idx < nC; idx++) {
-      const cc = Cbuf[idx];
-      if (cc >= 0) { buckets[cc].push(idx); Cbuf[idx] = -1; }
+      const cc = colorBuffer[idx];
+      if (cc >= 0) { buckets[cc].push(idx); colorBuffer[idx] = -1; }
     }
-    for (let k = 0; k < NB; k++) {
+    for (let k = 0; k < bucketCount; k++) {
       const bk = buckets[k];
       if (!bk.length) continue;
       ctx.fillStyle = PAL[(k / LV) | 0][k % LV];
       for (let q = 0; q < bk.length; q++) {
         const idx = bk[q];
-        ctx.fillText(CH[Hbuf[idx]], (idx % cols) * cw, ((idx / cols) | 0) * chh);
+        ctx.fillText(CH[characterBuffer[idx]], (idx % cols) * cw, ((idx / cols) | 0) * chh);
       }
     }
   }
 
-  Bq.renderer = { layout, render, pointCount: () => CL.n };
+  Bq.renderer = { layout, render, pointCount: () => currentCloud.n };
 })(window.Bq);
