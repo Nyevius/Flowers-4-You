@@ -60,7 +60,7 @@
     },
   };
 
-  const stemConvergence = [0, -0.8, 0]; // convergence point of the stems 0.35 + 0.35 * random(), 12, t0 + progress * 1.4, progress * progress, phase, 8
+  const stemConvergence = [0, -0.8, 0]; // convergence point of the stems
   const quadraticBezier = (start, middle, end, progress) => (1 - progress) * (1 - progress) * start + 2 * (1 - progress) * progress * middle + progress * progress * end;
 
   function buildStem(position, t0, phase) {

@@ -106,7 +106,7 @@
         z += Math.cos(sT2 + ph * 1.3) * 0.022 * w;
       }
       const xr = x * c + z * sn, z0 = -x * sn + z * c;
-      const yr = y * PC - z0 * PS, zr = y * PS + z0 * PC; // camera tilt
+      const yr = y * pitchCosine - z0 * pitchSine, zr = y * pitchSine + z0 * pitchCosine; // camera tilt
       const p = cameraDistance / (cameraDistance - zr);
       const px = cx + xr * S * p, py = cy - (yr + 0.02) * S * p;
       const col = (px / cw) | 0, row = (py / chh) | 0;
